@@ -1,0 +1,124 @@
+/*
+ * ============================================================================
+ * AI Practical 16: Hospital Employee Shift Scheduling using CSP
+ * ============================================================================
+ * Problem Statement:
+ *   A hospital needs to assign employees to Morning, Afternoon, and Night
+ *   shifts for a particular day. Each employee has availability constraints,
+ *   and every shift requires a minimum number of employees.
+ *
+ * CSP Formulation:
+ *   - Variables: Employees `0..5` (6 employees).
+ *   - Domains  : Shifts { 0: Morning, 1: Afternoon, 2: Night }.
+ *   - Constraints:
+ *       1. Each employee can only be assigned to a shift they are available for.
+ *       2. Minimum staffing per shift: Morning >= 2, Afternoon >= 2, Night >= 1.
+ *
+ * Sample Output:
+ *   Valid Employee Shift Schedule:
+ *   Employee 1 -> Morning
+ *   ...
+ * ============================================================================
+ */
+
+public class EmployeeShiftCSP {
+
+    static final int NUM_EMPLOYEES = 6;
+    static final int NUM_SHIFTS = 3;
+
+    static String[] shiftNames = { "Morning", "Afternoon", "Night" };
+
+    // Availability matrix: available[emp][shift] = true if employee can work that shift.
+    static boolean[][] available = {
+        { true,  true,  false }, // Emp 1: Morning, Afternoon
+        { true,  false, true  }, // Emp 2: Morning, Night
+        { false, true,  true  }, // Emp 3: Afternoon, Night
+        { true,  true,  true  }, // Emp 4: All shifts
+        { false, true,  false }, // Emp 5: Afternoon only
+        { true,  false, true  }  // Emp 6: Morning, Night
+    };
+
+    // Minimum required employees for { Morning, Afternoon, Night }.
+    static int[] minRequired = { 2, 2, 1 };
+
+    // Checks if final shift counts satisfy minimum staffing requirements.
+    public static boolean meetsMinimumStaffing(int[] assignedShift) {
+        int[] counts = new int[NUM_SHIFTS];
+        for (int e = 0; e < NUM_EMPLOYEES; e++) {
+            counts[assignedShift[e]]++;
+        }
+        for (int s = 0; s < NUM_SHIFTS; s++) {
+            if (counts[s] < minRequired[s]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Backtracking CSP solver for employee shift assignment.
+    public static boolean solveShiftCSP(int empIdx, int[] assignedShift) {
+        if (empIdx == NUM_EMPLOYEES) {
+            return meetsMinimumStaffing(assignedShift);
+        }
+
+        // Try each shift in domain {0, 1, 2}.
+        for (int s = 0; s < NUM_SHIFTS; s++) {
+            // Constraint 1: Employee must be available for shift s.
+            if (available[empIdx][s]) {
+                assignedShift[empIdx] = s;
+                if (solveShiftCSP(empIdx + 1, assignedShift)) {
+                    return true;
+                }
+                assignedShift[empIdx] = -1; // Backtrack
+            }
+        }
+        return false;
+    }
+
+    public static void main(String[] args) {
+        int[] assignedShift = new int[NUM_EMPLOYEES];
+        for (int i = 0; i < NUM_EMPLOYEES; i++) {
+            assignedShift[i] = -1;
+        }
+
+        System.out.println("=== Hospital Employee Shift Scheduling (CSP) ===");
+        if (solveShiftCSP(0, assignedShift)) {
+            System.out.println("Valid Shift Schedule Generated:");
+            int[] counts = new int[NUM_SHIFTS];
+            for (int e = 0; e < NUM_EMPLOYEES; e++) {
+                int s = assignedShift[e];
+                counts[s]++;
+                System.out.println("  Employee " + (e + 1) + " -> " + shiftNames[s]);
+            }
+            System.out.println("\nStaffing Summary:");
+            for (int s = 0; s < NUM_SHIFTS; s++) {
+                System.out.println("  " + shiftNames[s] + ": " + counts[s]
+                        + " employee(s) (Min required: " + minRequired[s] + ")");
+            }
+        } else {
+            System.out.println("No valid shift schedule satisfies all constraints.");
+        }
+    }
+}
+
+/*
+ * ============================================================================
+ * Time and Space Complexity Analysis
+ * ============================================================================
+ * Let E = number of employees (6) and S = number of shifts (3).
+ *
+ * 1. Best-case Time Complexity: O(E * S) (constant O(1) for fixed E=6, S=3)
+ *    Explanation: If the first available shift choices satisfy minimum staffing
+ *    immediately, only one root-to-leaf path is explored.
+ *
+ * 2. Average-case Time Complexity: O(S^E) (pruned by availability matrix)
+ *    Explanation: Unavailable shifts are skipped immediately without recursing.
+ *
+ * 3. Worst-case Time Complexity: O(E * S^E)
+ *    Explanation: In the worst case, all valid availability combinations are
+ *    checked against `meetsMinimumStaffing` (which takes O(E) time).
+ *
+ * 4. Space Complexity: O(E) (plus O(E * S) for the availability table)
+ *    Explanation: `assignedShift[]` and recursion stack depth are O(E).
+ * ============================================================================
+ */
